@@ -26,6 +26,7 @@ export interface TodoistLabel {
 }
 
 export type QuadrantId = "q1" | "q2" | "q3" | "q4";
+export type MatrixZoneId = QuadrantId | "sidebar";
 
 export interface QuadrantDefinition {
   id: QuadrantId;
@@ -39,4 +40,5 @@ export interface GroupedTasks {
   q2: TodoistTask[];
   q3: TodoistTask[];
   q4: TodoistTask[];
+  sidebar: TodoistTask[];
 }

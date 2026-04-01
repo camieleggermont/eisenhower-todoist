@@ -20,6 +20,7 @@ interface ProjectTaskStats {
   q2: number;
   q3: number;
   q4: number;
+  sidebar: number;
 }
 
 const emptyStats: ProjectTaskStats = {
@@ -28,6 +29,7 @@ const emptyStats: ProjectTaskStats = {
   q2: 0,
   q3: 0,
   q4: 0,
+  sidebar: 0,
 };
 
 function mergeProjectOrder(projectIds: string[], savedOrder: string[]): string[] {
@@ -103,11 +105,13 @@ export function ProjectTiles({ onSelect }: ProjectTilesProps) {
               q2: grouped.q2.length,
               q3: grouped.q3.length,
               q4: grouped.q4.length,
+              sidebar: grouped.sidebar.length,
               total:
                 grouped.q1.length +
                 grouped.q2.length +
                 grouped.q3.length +
-                grouped.q4.length,
+                grouped.q4.length +
+                grouped.sidebar.length,
             };
             return [project.id, stats] as const;
           } catch {
@@ -286,6 +290,9 @@ export function ProjectTiles({ onSelect }: ProjectTilesProps) {
                     <p>{taskCounts[project.id].total} tasks</p>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
                       Do First: {taskCounts[project.id].q1} | Schedule: {taskCounts[project.id].q2} | Delegate: {taskCounts[project.id].q3} | Eliminate: {taskCounts[project.id].q4}
+                    </p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                      Not in Matrix: {taskCounts[project.id].sidebar}
                     </p>
                   </div>
                 ) : (

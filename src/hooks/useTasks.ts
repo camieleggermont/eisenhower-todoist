@@ -1,7 +1,10 @@
 import useSWR from "swr";
-import { GroupedTasks, QuadrantId, TodoistTask } from "@/lib/types";
+import { GroupedTasks, MatrixZoneId, QuadrantId, TodoistTask } from "@/lib/types";
 import { computeLabels } from "@/lib/constants";
 import { loadOrder, saveOrder } from "@/lib/order-storage";
+
+const TASK_ZONES: MatrixZoneId[] = ["q1", "q2", "q3", "q4", "sidebar"];
+const QUADRANTS: QuadrantId[] = ["q1", "q2", "q3", "q4"];
 
 const fetcher = (url: string) =>
   fetch(url).then((res) => {
@@ -13,9 +16,9 @@ function applyStoredOrder(data: GroupedTasks, projectId: string): GroupedTasks {
   const stored = loadOrder(projectId);
   if (!stored) return data;
 
-  const result: GroupedTasks = { q1: [], q2: [], q3: [], q4: [] };
+  const result: GroupedTasks = { q1: [], q2: [], q3: [], q4: [], sidebar: [] };
 
-  for (const qid of ["q1", "q2", "q3", "q4"] as QuadrantId[]) {
+  for (const qid of TASK_ZONES) {
     const storedIds = stored[qid] || [];
     const taskMap = new Map(data[qid].map((t) => [t.id, t]));
 
@@ -42,6 +45,7 @@ function persistOrder(data: GroupedTasks, projectId: string) {
     q2: data.q2.map((t) => t.id),
     q3: data.q3.map((t) => t.id),
     q4: data.q4.map((t) => t.id),
+    sidebar: data.sidebar.map((t) => t.id),
   });
 }
 
@@ -54,8 +58,8 @@ export function useTasks(projectId: string | null) {
       )
   );
 
-  function reorderInQuadrant(
-    quadrant: QuadrantId,
+  function reorderInZone(
+    zone: MatrixZoneId,
     sourceIndex: number,
     destIndex: number
   ) {
@@ -66,9 +70,10 @@ export function useTasks(projectId: string | null) {
       q2: [...rawData.q2],
       q3: [...rawData.q3],
       q4: [...rawData.q4],
+      sidebar: [...rawData.sidebar],
     };
 
-    const list = optimisticData[quadrant];
+    const list = optimisticData[zone];
     const [moved] = list.splice(sourceIndex, 1);
     list.splice(destIndex, 0, moved);
 
@@ -78,8 +83,8 @@ export function useTasks(projectId: string | null) {
 
   async function moveTask(
     task: TodoistTask,
-    sourceQuadrant: QuadrantId,
-    targetQuadrant: QuadrantId,
+    sourceZone: MatrixZoneId,
+    targetZone: MatrixZoneId,
     destIndex: number,
     removeDue?: boolean
   ) {
@@ -90,18 +95,19 @@ export function useTasks(projectId: string | null) {
       q2: [...rawData.q2],
       q3: [...rawData.q3],
       q4: [...rawData.q4],
+      sidebar: [...rawData.sidebar],
     };
 
-    optimisticData[sourceQuadrant] = optimisticData[sourceQuadrant].filter(
+    optimisticData[sourceZone] = optimisticData[sourceZone].filter(
       (t) => t.id !== task.id
     );
 
     const updatedTask = {
       ...task,
-      labels: computeLabels(task.labels, targetQuadrant),
+      labels: computeLabels(task.labels, targetZone),
       ...(removeDue ? { due: undefined } : {}),
     };
-    optimisticData[targetQuadrant].splice(destIndex, 0, updatedTask);
+    optimisticData[targetZone].splice(destIndex, 0, updatedTask);
 
     persistOrder(optimisticData, projectId);
     mutate(optimisticData, { revalidate: false });
@@ -111,7 +117,7 @@ export function useTasks(projectId: string | null) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          quadrant: targetQuadrant,
+          targetZone,
           currentLabels: task.labels,
           removeDue: !!removeDue,
         }),
@@ -121,7 +127,7 @@ export function useTasks(projectId: string | null) {
     }
   }
 
-  async function completeTask(taskId: string, quadrant: QuadrantId) {
+  async function completeTask(taskId: string, zone: MatrixZoneId) {
     if (!rawData || !projectId) return;
 
     const optimisticData: GroupedTasks = {
@@ -129,8 +135,9 @@ export function useTasks(projectId: string | null) {
       q2: [...rawData.q2],
       q3: [...rawData.q3],
       q4: [...rawData.q4],
+      sidebar: [...rawData.sidebar],
     };
-    optimisticData[quadrant] = optimisticData[quadrant].filter(
+    optimisticData[zone] = optimisticData[zone].filter(
       (t) => t.id !== taskId
     );
 
@@ -150,12 +157,12 @@ export function useTasks(projectId: string | null) {
 
   async function updateTaskDue(
     taskId: string,
-    quadrant: QuadrantId,
+    zone: MatrixZoneId,
     dueDate: string | null
   ) {
     if (!rawData || !projectId) return;
 
-    const targetTask = rawData[quadrant].find((t) => t.id === taskId);
+    const targetTask = rawData[zone].find((t) => t.id === taskId);
     if (!targetTask) return;
 
     const optimisticData: GroupedTasks = {
@@ -163,9 +170,10 @@ export function useTasks(projectId: string | null) {
       q2: [...rawData.q2],
       q3: [...rawData.q3],
       q4: [...rawData.q4],
+      sidebar: [...rawData.sidebar],
     };
 
-    optimisticData[quadrant] = optimisticData[quadrant].map((task) =>
+    optimisticData[zone] = optimisticData[zone].map((task) =>
       task.id === taskId
         ? {
             ...task,
@@ -204,8 +212,9 @@ export function useTasks(projectId: string | null) {
         q2: [...optimisticData.q2],
         q3: [...optimisticData.q3],
         q4: [...optimisticData.q4],
+        sidebar: [...optimisticData.sidebar],
       };
-      confirmedData[quadrant] = confirmedData[quadrant].map((task) =>
+      confirmedData[zone] = confirmedData[zone].map((task) =>
         task.id === taskId ? updatedTask : task
       );
 
@@ -221,9 +230,10 @@ export function useTasks(projectId: string | null) {
     isLoading,
     isError: !!error,
     moveTask,
-    reorderInQuadrant,
+    reorderInZone,
     completeTask,
     updateTaskDue,
+    quadrants: QUADRANTS,
     refresh: () => mutate(),
   };
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAccessToken } from "@/lib/auth";
 import { updateTaskLabels, completeTask, updateTask } from "@/lib/todoist";
-import { QuadrantId } from "@/lib/types";
+import { MatrixZoneId, QuadrantId } from "@/lib/types";
 
 export async function PATCH(
   request: NextRequest,
@@ -11,9 +11,10 @@ export async function PATCH(
     const token = await requireAccessToken();
     const { id } = await params;
     const body = await request.json();
-    const { action, quadrant, currentLabels, removeDue, dueString } = body as {
+    const { action, quadrant, targetZone, currentLabels, removeDue, dueString } = body as {
       action?: string;
       quadrant?: QuadrantId;
+      targetZone?: MatrixZoneId;
       currentLabels?: string[];
       removeDue?: boolean;
       dueString?: string;
@@ -40,14 +41,16 @@ export async function PATCH(
       return NextResponse.json(updated);
     }
 
-    if (!quadrant || !currentLabels) {
+    const resolvedTargetZone = targetZone || quadrant;
+
+    if (!resolvedTargetZone || !currentLabels) {
       return NextResponse.json(
-        { error: "quadrant and currentLabels are required" },
+        { error: "targetZone and currentLabels are required" },
         { status: 400 }
       );
     }
 
-    const updated = await updateTaskLabels(token, id, quadrant, currentLabels);
+    const updated = await updateTaskLabels(token, id, resolvedTargetZone, currentLabels);
 
     if (removeDue) {
       await updateTask(token, id, { due_string: "no date" });

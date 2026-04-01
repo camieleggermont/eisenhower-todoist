@@ -2,7 +2,7 @@
 
 import { Draggable } from "@hello-pangea/dnd";
 import { TodoistTask } from "@/lib/types";
-import { LABEL_URGENT, LABEL_IMPORTANT } from "@/lib/constants";
+import { LABEL_IN_MATRIX, LABEL_URGENT, LABEL_IMPORTANT } from "@/lib/constants";
 import { DueDateInlineEditor } from "./DueDateInlineEditor";
 
 interface TaskCardProps {
@@ -28,7 +28,7 @@ export function TaskCard({
   onUpdateDue,
 }: TaskCardProps) {
   const otherLabels = task.labels.filter(
-    (l) => l !== LABEL_URGENT && l !== LABEL_IMPORTANT
+    (l) => l !== LABEL_URGENT && l !== LABEL_IMPORTANT && l !== LABEL_IN_MATRIX
   );
 
   return (

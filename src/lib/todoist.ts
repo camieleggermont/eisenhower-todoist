@@ -1,5 +1,5 @@
-import { TodoistTask, TodoistProject, TodoistLabel, GroupedTasks, QuadrantId } from "./types";
-import { classifyTask, computeLabels, LABEL_URGENT, LABEL_IMPORTANT } from "./constants";
+import { TodoistTask, TodoistProject, TodoistLabel, GroupedTasks, MatrixZoneId } from "./types";
+import { classifyTask, computeLabels, LABEL_URGENT, LABEL_IMPORTANT, LABEL_IN_MATRIX } from "./constants";
 
 const API_BASE = "https://api.todoist.com/api/v1";
 
@@ -52,11 +52,15 @@ function sortTasks(tasks: TodoistTask[]): TodoistTask[] {
 
 export async function getGroupedTasks(token: string, projectId: string): Promise<GroupedTasks> {
   const tasks = await getTasks(token, projectId);
-  const grouped: GroupedTasks = { q1: [], q2: [], q3: [], q4: [] };
+  const grouped: GroupedTasks = { q1: [], q2: [], q3: [], q4: [], sidebar: [] };
 
   for (const task of tasks) {
     const quadrant = classifyTask(task.labels);
-    grouped[quadrant].push(task);
+    if (quadrant) {
+      grouped[quadrant].push(task);
+    } else {
+      grouped.sidebar.push(task);
+    }
   }
 
   // Sort each quadrant: priority first, then due date, then Todoist order
@@ -64,6 +68,7 @@ export async function getGroupedTasks(token: string, projectId: string): Promise
   sortTasks(grouped.q2);
   sortTasks(grouped.q3);
   sortTasks(grouped.q4);
+  sortTasks(grouped.sidebar);
 
   return grouped;
 }
@@ -71,10 +76,10 @@ export async function getGroupedTasks(token: string, projectId: string): Promise
 export async function updateTaskLabels(
   token: string,
   taskId: string,
-  targetQuadrant: QuadrantId,
+  targetZone: MatrixZoneId,
   currentLabels: string[]
 ): Promise<TodoistTask> {
-  const newLabels = computeLabels(currentLabels, targetQuadrant);
+  const newLabels = computeLabels(currentLabels, targetZone);
   return todoistFetch<TodoistTask>(`/tasks/${taskId}`, token, {
     method: "POST",
     body: JSON.stringify({ labels: newLabels }),
@@ -118,5 +123,8 @@ export async function ensureMatrixLabels(token: string): Promise<void> {
   }
   if (!labelNames.includes(LABEL_IMPORTANT)) {
     await createLabel(token, LABEL_IMPORTANT);
+  }
+  if (!labelNames.includes(LABEL_IN_MATRIX)) {
+    await createLabel(token, LABEL_IN_MATRIX);
   }
 }

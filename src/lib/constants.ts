@@ -1,7 +1,8 @@
-import { QuadrantDefinition, QuadrantId } from "./types";
+import { MatrixZoneId, QuadrantDefinition, QuadrantId } from "./types";
 
 export const LABEL_URGENT = "@urgent";
 export const LABEL_IMPORTANT = "@important";
+export const LABEL_IN_MATRIX = "@matrix";
 
 export const QUADRANTS: Record<QuadrantId, QuadrantDefinition> = {
   q1: {
@@ -30,7 +31,11 @@ export const QUADRANTS: Record<QuadrantId, QuadrantDefinition> = {
   },
 };
 
-export function classifyTask(labels: string[]): QuadrantId {
+export function classifyTask(labels: string[]): QuadrantId | null {
+  if (!labels.includes(LABEL_IN_MATRIX)) {
+    return null;
+  }
+
   const hasUrgent = labels.includes(LABEL_URGENT);
   const hasImportant = labels.includes(LABEL_IMPORTANT);
 
@@ -42,15 +47,21 @@ export function classifyTask(labels: string[]): QuadrantId {
 
 export function computeLabels(
   currentLabels: string[],
-  targetQuadrant: QuadrantId
+  targetZone: MatrixZoneId
 ): string[] {
   const otherLabels = currentLabels.filter(
-    (l) => l !== LABEL_URGENT && l !== LABEL_IMPORTANT
+    (l) => l !== LABEL_URGENT && l !== LABEL_IMPORTANT && l !== LABEL_IN_MATRIX
   );
+
+  if (targetZone === "sidebar") {
+    return otherLabels;
+  }
+
   const matrixLabels: string[] = [];
-  if (targetQuadrant === "q1" || targetQuadrant === "q3")
+  matrixLabels.push(LABEL_IN_MATRIX);
+  if (targetZone === "q1" || targetZone === "q3")
     matrixLabels.push(LABEL_URGENT);
-  if (targetQuadrant === "q1" || targetQuadrant === "q2")
+  if (targetZone === "q1" || targetZone === "q2")
     matrixLabels.push(LABEL_IMPORTANT);
   return [...otherLabels, ...matrixLabels];
 }
