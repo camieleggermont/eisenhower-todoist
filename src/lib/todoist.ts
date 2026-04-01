@@ -1,7 +1,7 @@
 import { TodoistTask, TodoistProject, TodoistLabel, GroupedTasks, QuadrantId } from "./types";
-import { classifyTask, computeLabels } from "./constants";
+import { classifyTask, computeLabels, LABEL_URGENT, LABEL_IMPORTANT } from "./constants";
 
-const API_BASE = "https://api.todoist.com/rest/v2";
+const API_BASE = "https://api.todoist.com/api/v1";
 
 async function todoistFetch<T>(path: string, token: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -22,12 +22,32 @@ async function todoistFetch<T>(path: string, token: string, options?: RequestIni
   return res.json();
 }
 
+interface PaginatedResponse<T> {
+  results: T[];
+  next_cursor: string | null;
+}
+
+async function todoistFetchAll<T>(path: string, token: string): Promise<T[]> {
+  const data = await todoistFetch<PaginatedResponse<T>>(path, token);
+  return data.results;
+}
+
 export async function getProjects(token: string): Promise<TodoistProject[]> {
-  return todoistFetch<TodoistProject[]>("/projects", token);
+  return todoistFetchAll<TodoistProject>("/projects", token);
 }
 
 export async function getTasks(token: string, projectId: string): Promise<TodoistTask[]> {
-  return todoistFetch<TodoistTask[]>(`/tasks?project_id=${projectId}`, token);
+  return todoistFetchAll<TodoistTask>(`/tasks?project_id=${projectId}`, token);
+}
+
+function sortTasks(tasks: TodoistTask[]): TodoistTask[] {
+  return tasks.sort((a, b) => {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    if (a.due && !b.due) return -1;
+    if (!a.due && b.due) return 1;
+    if (a.due && b.due) return a.due.date.localeCompare(b.due.date);
+    return a.child_order - b.child_order;
+  });
 }
 
 export async function getGroupedTasks(token: string, projectId: string): Promise<GroupedTasks> {
@@ -38,6 +58,12 @@ export async function getGroupedTasks(token: string, projectId: string): Promise
     const quadrant = classifyTask(task.labels);
     grouped[quadrant].push(task);
   }
+
+  // Sort each quadrant: priority first, then due date, then Todoist order
+  sortTasks(grouped.q1);
+  sortTasks(grouped.q2);
+  sortTasks(grouped.q3);
+  sortTasks(grouped.q4);
 
   return grouped;
 }
@@ -55,8 +81,25 @@ export async function updateTaskLabels(
   });
 }
 
+export async function completeTask(token: string, taskId: string): Promise<void> {
+  await todoistFetch<void>(`/tasks/${taskId}/close`, token, {
+    method: "POST",
+  });
+}
+
+export async function updateTask(
+  token: string,
+  taskId: string,
+  updates: Record<string, unknown>
+): Promise<TodoistTask> {
+  return todoistFetch<TodoistTask>(`/tasks/${taskId}`, token, {
+    method: "POST",
+    body: JSON.stringify(updates),
+  });
+}
+
 export async function getLabels(token: string): Promise<TodoistLabel[]> {
-  return todoistFetch<TodoistLabel[]>("/labels", token);
+  return todoistFetchAll<TodoistLabel>("/labels", token);
 }
 
 export async function createLabel(token: string, name: string): Promise<TodoistLabel> {
@@ -70,10 +113,10 @@ export async function ensureMatrixLabels(token: string): Promise<void> {
   const labels = await getLabels(token);
   const labelNames = labels.map((l) => l.name);
 
-  if (!labelNames.includes("urgent")) {
-    await createLabel(token, "urgent");
+  if (!labelNames.includes(LABEL_URGENT)) {
+    await createLabel(token, LABEL_URGENT);
   }
-  if (!labelNames.includes("important")) {
-    await createLabel(token, "important");
+  if (!labelNames.includes(LABEL_IMPORTANT)) {
+    await createLabel(token, LABEL_IMPORTANT);
   }
 }

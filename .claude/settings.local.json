@@ -3,7 +3,11 @@
     "allow": [
       "Bash(npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --no-import-alias --use-npm)",
       "Bash(npm install:*)",
-      "Bash(npx next:*)"
+      "Bash(npx next:*)",
+      "Bash(npm ls:*)",
+      "Bash(node -e \"const pkg = require\\(''iron-session/package.json''\\); console.log\\(pkg.version\\)\")",
+      "Bash(curl -s \"https://api.todoist.com/api/v1/projects\" -H \"Authorization: Bearer test\")",
+      "WebFetch(domain:developer.todoist.com)"
     ]
   }
 }

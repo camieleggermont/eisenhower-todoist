@@ -1,6 +1,7 @@
 import useSWR from "swr";
 import { GroupedTasks, QuadrantId, TodoistTask } from "@/lib/types";
-import { classifyTask, computeLabels } from "@/lib/constants";
+import { computeLabels } from "@/lib/constants";
+import { loadOrder, saveOrder } from "@/lib/order-storage";
 
 const fetcher = (url: string) =>
   fetch(url).then((res) => {
@@ -8,44 +9,102 @@ const fetcher = (url: string) =>
     return res.json();
   });
 
+function applyStoredOrder(data: GroupedTasks, projectId: string): GroupedTasks {
+  const stored = loadOrder(projectId);
+  if (!stored) return data;
+
+  const result: GroupedTasks = { q1: [], q2: [], q3: [], q4: [] };
+
+  for (const qid of ["q1", "q2", "q3", "q4"] as QuadrantId[]) {
+    const storedIds = stored[qid] || [];
+    const taskMap = new Map(data[qid].map((t) => [t.id, t]));
+
+    // Add tasks in stored order first
+    for (const id of storedIds) {
+      const task = taskMap.get(id);
+      if (task) {
+        result[qid].push(task);
+        taskMap.delete(id);
+      }
+    }
+    // Append any new tasks not in stored order
+    for (const task of taskMap.values()) {
+      result[qid].push(task);
+    }
+  }
+
+  return result;
+}
+
+function persistOrder(data: GroupedTasks, projectId: string) {
+  saveOrder(projectId, {
+    q1: data.q1.map((t) => t.id),
+    q2: data.q2.map((t) => t.id),
+    q3: data.q3.map((t) => t.id),
+    q4: data.q4.map((t) => t.id),
+  });
+}
+
 export function useTasks(projectId: string | null) {
-  const { data, error, isLoading, mutate } = useSWR<GroupedTasks>(
+  const { data: rawData, error, isLoading, mutate } = useSWR<GroupedTasks>(
     projectId ? `/api/tasks?project_id=${projectId}` : null,
-    fetcher
+    (url: string) =>
+      fetcher(url).then((data: GroupedTasks) =>
+        projectId ? applyStoredOrder(data, projectId) : data
+      )
   );
+
+  function reorderInQuadrant(
+    quadrant: QuadrantId,
+    sourceIndex: number,
+    destIndex: number
+  ) {
+    if (!rawData || !projectId) return;
+
+    const optimisticData: GroupedTasks = {
+      q1: [...rawData.q1],
+      q2: [...rawData.q2],
+      q3: [...rawData.q3],
+      q4: [...rawData.q4],
+    };
+
+    const list = optimisticData[quadrant];
+    const [moved] = list.splice(sourceIndex, 1);
+    list.splice(destIndex, 0, moved);
+
+    persistOrder(optimisticData, projectId);
+    mutate(optimisticData, { revalidate: false });
+  }
 
   async function moveTask(
     task: TodoistTask,
     sourceQuadrant: QuadrantId,
-    targetQuadrant: QuadrantId
+    targetQuadrant: QuadrantId,
+    destIndex: number,
+    removeDue?: boolean
   ) {
-    if (!data) return;
+    if (!rawData || !projectId) return;
 
-    // Optimistic update
     const optimisticData: GroupedTasks = {
-      q1: [...data.q1],
-      q2: [...data.q2],
-      q3: [...data.q3],
-      q4: [...data.q4],
+      q1: [...rawData.q1],
+      q2: [...rawData.q2],
+      q3: [...rawData.q3],
+      q4: [...rawData.q4],
     };
 
-    // Remove from source
     optimisticData[sourceQuadrant] = optimisticData[sourceQuadrant].filter(
       (t) => t.id !== task.id
     );
 
-    // Update task labels and add to target
     const updatedTask = {
       ...task,
       labels: computeLabels(task.labels, targetQuadrant),
+      ...(removeDue ? { due: undefined } : {}),
     };
-    optimisticData[targetQuadrant] = [
-      ...optimisticData[targetQuadrant],
-      updatedTask,
-    ];
+    optimisticData[targetQuadrant].splice(destIndex, 0, updatedTask);
 
-    // Optimistic update
-    mutate(optimisticData, false);
+    persistOrder(optimisticData, projectId);
+    mutate(optimisticData, { revalidate: false });
 
     try {
       await fetch(`/api/tasks/${task.id}`, {
@@ -54,22 +113,48 @@ export function useTasks(projectId: string | null) {
         body: JSON.stringify({
           quadrant: targetQuadrant,
           currentLabels: task.labels,
+          removeDue: !!removeDue,
         }),
       });
-
-      // Revalidate to get the true state
-      mutate();
     } catch {
-      // Revert on failure
-      mutate(data, false);
+      mutate(rawData, { revalidate: false });
+    }
+  }
+
+  async function completeTask(taskId: string, quadrant: QuadrantId) {
+    if (!rawData || !projectId) return;
+
+    const optimisticData: GroupedTasks = {
+      q1: [...rawData.q1],
+      q2: [...rawData.q2],
+      q3: [...rawData.q3],
+      q4: [...rawData.q4],
+    };
+    optimisticData[quadrant] = optimisticData[quadrant].filter(
+      (t) => t.id !== taskId
+    );
+
+    persistOrder(optimisticData, projectId);
+    mutate(optimisticData, { revalidate: false });
+
+    try {
+      await fetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete" }),
+      });
+    } catch {
+      mutate(rawData, { revalidate: false });
     }
   }
 
   return {
-    tasks: data,
+    tasks: rawData,
     isLoading,
     isError: !!error,
     moveTask,
+    reorderInQuadrant,
+    completeTask,
     refresh: () => mutate(),
   };
 }

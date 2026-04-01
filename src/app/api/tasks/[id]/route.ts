@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAccessToken } from "@/lib/auth";
-import { updateTaskLabels } from "@/lib/todoist";
+import { updateTaskLabels, completeTask, updateTask } from "@/lib/todoist";
 import { QuadrantId } from "@/lib/types";
 
 export async function PATCH(
@@ -11,10 +11,22 @@ export async function PATCH(
     const token = await requireAccessToken();
     const { id } = await params;
     const body = await request.json();
-    const { quadrant, currentLabels } = body as {
-      quadrant: QuadrantId;
-      currentLabels: string[];
+    const { action, quadrant, currentLabels, removeDue } = body as {
+      action?: string;
+      quadrant?: QuadrantId;
+      currentLabels?: string[];
+      removeDue?: boolean;
     };
+
+    if (action === "complete") {
+      await completeTask(token, id);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "remove_due") {
+      const updated = await updateTask(token, id, { due_string: "no date" });
+      return NextResponse.json(updated);
+    }
 
     if (!quadrant || !currentLabels) {
       return NextResponse.json(
@@ -24,8 +36,17 @@ export async function PATCH(
     }
 
     const updated = await updateTaskLabels(token, id, quadrant, currentLabels);
+
+    if (removeDue) {
+      await updateTask(token, id, { due_string: "no date" });
+    }
+
     return NextResponse.json(updated);
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    if (err instanceof Error && err.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    console.error("PATCH /api/tasks error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

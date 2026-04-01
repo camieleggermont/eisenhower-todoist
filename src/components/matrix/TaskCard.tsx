@@ -2,56 +2,101 @@
 
 import { Draggable } from "@hello-pangea/dnd";
 import { TodoistTask } from "@/lib/types";
+import { LABEL_URGENT, LABEL_IMPORTANT } from "@/lib/constants";
 
 interface TaskCardProps {
   task: TodoistTask;
   index: number;
+  onComplete: (taskId: string) => void;
 }
 
-const priorityColors: Record<number, string> = {
-  4: "border-l-red-500",
-  3: "border-l-orange-400",
-  2: "border-l-blue-400",
-  1: "border-l-gray-300",
+const priorityCircle: Record<number, string> = {
+  4: "border-red-500 text-red-500 hover:bg-red-500/10",
+  3: "border-orange-400 text-orange-400 hover:bg-orange-400/10",
+  2: "border-blue-400 text-blue-400 hover:bg-blue-400/10",
+  1: "border-gray-300 dark:border-gray-600 text-gray-300 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700",
 };
 
-export function TaskCard({ task, index }: TaskCardProps) {
+export function TaskCard({ task, index, onComplete }: TaskCardProps) {
+  const otherLabels = task.labels.filter(
+    (l) => l !== LABEL_URGENT && l !== LABEL_IMPORTANT
+  );
+
   return (
     <Draggable draggableId={task.id} index={index}>
       {(provided, snapshot) => (
         <div
           ref={provided.innerRef}
           {...provided.draggableProps}
-          {...provided.dragHandleProps}
           className={`
-            bg-white rounded-lg shadow-sm border border-gray-200 border-l-4 p-3 mb-2
-            ${priorityColors[task.priority] || "border-l-gray-300"}
-            ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-300 rotate-2" : ""}
-            hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing
+            group flex items-start gap-2 px-2 py-1.5 rounded-lg
+            ${snapshot.isDragging
+              ? "bg-white dark:bg-[#333] shadow-lg ring-1 ring-gray-200 dark:ring-gray-700"
+              : "hover:bg-gray-50 dark:hover:bg-[#333]"}
+            transition-all
           `}
         >
-          <p className="text-sm font-medium text-gray-900 leading-snug">
-            {task.content}
-          </p>
-          {task.due && (
-            <p className="text-xs text-gray-500 mt-1">
-              {task.due.string}
-            </p>
-          )}
-          {task.labels.filter((l) => l !== "urgent" && l !== "important").length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-2">
-              {task.labels
-                .filter((l) => l !== "urgent" && l !== "important")
-                .map((label) => (
+          <div
+            {...provided.dragHandleProps}
+            className="opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing text-gray-300 dark:text-gray-600 shrink-0 pt-1 transition-opacity"
+          >
+            <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
+              <circle cx="2" cy="2" r="1" />
+              <circle cx="6" cy="2" r="1" />
+              <circle cx="2" cy="6" r="1" />
+              <circle cx="6" cy="6" r="1" />
+              <circle cx="2" cy="10" r="1" />
+              <circle cx="6" cy="10" r="1" />
+            </svg>
+          </div>
+          <button
+            onClick={() => onComplete(task.id)}
+            className={`shrink-0 mt-0.5 w-[18px] h-[18px] rounded-full border-2 transition-colors ${priorityCircle[task.priority] || priorityCircle[1]}`}
+            title="Complete task"
+          >
+            <svg
+              className="w-full h-full opacity-0 hover:opacity-100 transition-opacity p-[2px]"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M2 6l3 3 5-5" />
+            </svg>
+          </button>
+          <div className="flex-1 min-w-0 pt-px">
+            <div className="flex items-start justify-between gap-1">
+              <span className="text-[13px] text-gray-800 dark:text-gray-200 leading-snug">
+                {task.content}
+              </span>
+              <a
+                href={`https://app.todoist.com/app/task/${task.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 opacity-0 group-hover:opacity-100 text-gray-400 dark:text-gray-500 hover:text-[#e44332] transition-all mt-0.5"
+                title="Open in Todoist"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M6 3H3v10h10v-3M9 2h5v5M14 2L7 9" />
+                </svg>
+              </a>
+            </div>
+            {(task.due || otherLabels.length > 0) && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                {task.due && (
+                  <span className="text-[11px] text-red-500 dark:text-red-400">{task.due.string}</span>
+                )}
+                {otherLabels.map((label) => (
                   <span
                     key={label}
-                    className="text-xs px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded"
+                    className="text-[11px] text-gray-400 dark:text-gray-500"
                   >
                     {label}
                   </span>
                 ))}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </Draggable>

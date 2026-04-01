@@ -7,8 +7,12 @@ export async function GET() {
     const token = await requireAccessToken();
     const labels = await getLabels(token);
     return NextResponse.json(labels);
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    if (err instanceof Error && err.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    console.error("GET /api/labels error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -17,7 +21,11 @@ export async function POST() {
     const token = await requireAccessToken();
     await ensureMatrixLabels(token);
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    if (err instanceof Error && err.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    console.error("POST /api/labels error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

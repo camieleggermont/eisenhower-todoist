@@ -16,7 +16,11 @@ export async function GET(request: NextRequest) {
 
     const grouped = await getGroupedTasks(token, projectId);
     return NextResponse.json(grouped);
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    if (err instanceof Error && err.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    console.error("GET /api/tasks error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

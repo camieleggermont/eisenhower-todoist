@@ -7,7 +7,11 @@ export async function GET() {
     const token = await requireAccessToken();
     const projects = await getProjects(token);
     return NextResponse.json(projects);
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    if (err instanceof Error && err.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    console.error("GET /api/projects error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

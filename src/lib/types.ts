@@ -6,8 +6,7 @@ export interface TodoistTask {
   priority: number;
   due?: { date: string; datetime?: string; is_recurring: boolean; string: string };
   project_id: string;
-  url: string;
-  order: number;
+  child_order: number;
 }
 
 export interface TodoistProject {

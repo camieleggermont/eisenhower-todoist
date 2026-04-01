@@ -1,7 +1,7 @@
 import { QuadrantDefinition, QuadrantId } from "./types";
 
-export const LABEL_URGENT = "urgent";
-export const LABEL_IMPORTANT = "important";
+export const LABEL_URGENT = "@urgent";
+export const LABEL_IMPORTANT = "@important";
 
 export const QUADRANTS: Record<QuadrantId, QuadrantDefinition> = {
   q1: {
