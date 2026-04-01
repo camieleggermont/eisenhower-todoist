@@ -9,6 +9,8 @@ interface QuadrantProps {
   quadrantId: QuadrantId;
   tasks: TodoistTask[];
   onComplete: (taskId: string) => void;
+  onViewDetails: (task: TodoistTask) => void;
+  onUpdateDue: (taskId: string, dueDate: string | null) => void | Promise<void>;
 }
 
 const quadrantStyles: Record<QuadrantId, {
@@ -22,7 +24,13 @@ const quadrantStyles: Record<QuadrantId, {
   q4: { accent: "text-gray-500 dark:text-gray-400", countBg: "bg-gray-100 dark:bg-gray-700/50", countText: "text-gray-600 dark:text-gray-300" },
 };
 
-export function Quadrant({ quadrantId, tasks, onComplete }: QuadrantProps) {
+export function Quadrant({
+  quadrantId,
+  tasks,
+  onComplete,
+  onViewDetails,
+  onUpdateDue,
+}: QuadrantProps) {
   const def = QUADRANTS[quadrantId];
   const styles = quadrantStyles[quadrantId];
 
@@ -55,7 +63,14 @@ export function Quadrant({ quadrantId, tasks, onComplete }: QuadrantProps) {
               </p>
             )}
             {tasks.map((task, index) => (
-              <TaskCard key={task.id} task={task} index={index} onComplete={onComplete} />
+              <TaskCard
+                key={task.id}
+                task={task}
+                index={index}
+                onComplete={onComplete}
+                onViewDetails={onViewDetails}
+                onUpdateDue={onUpdateDue}
+              />
             ))}
             {provided.placeholder}
           </div>

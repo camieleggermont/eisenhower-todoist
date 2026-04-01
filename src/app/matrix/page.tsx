@@ -1,5 +1,7 @@
 import { EisenhowerMatrix } from "@/components/matrix/EisenhowerMatrix";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { TopBarProjectSelector } from "@/components/matrix/TopBarProjectSelector";
+import { TopBarMatrixTitle } from "@/components/matrix/TopBarMatrixTitle";
 
 export const metadata = {
   title: "Eisenhower Matrix - Todoist",
@@ -9,8 +11,9 @@ export default function MatrixPage() {
   return (
     <div className="flex flex-col h-screen bg-gray-50 dark:bg-[#1e1e1e]">
       <header className="bg-[#db4c3f] dark:bg-[#2d2d2d] px-4 py-2 flex items-center justify-between shrink-0">
-        <h1 className="text-sm font-bold text-white dark:text-gray-100 tracking-wide">Eisenhower Matrix</h1>
+        <TopBarMatrixTitle />
         <div className="flex items-center gap-2">
+          <TopBarProjectSelector />
           <ThemeToggle />
           <form action="/auth/logout" method="POST">
             <button

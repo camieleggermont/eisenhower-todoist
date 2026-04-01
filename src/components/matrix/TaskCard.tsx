@@ -3,11 +3,14 @@
 import { Draggable } from "@hello-pangea/dnd";
 import { TodoistTask } from "@/lib/types";
 import { LABEL_URGENT, LABEL_IMPORTANT } from "@/lib/constants";
+import { DueDateInlineEditor } from "./DueDateInlineEditor";
 
 interface TaskCardProps {
   task: TodoistTask;
   index: number;
   onComplete: (taskId: string) => void;
+  onViewDetails: (task: TodoistTask) => void;
+  onUpdateDue: (taskId: string, dueDate: string | null) => void | Promise<void>;
 }
 
 const priorityCircle: Record<number, string> = {
@@ -17,7 +20,13 @@ const priorityCircle: Record<number, string> = {
   1: "border-gray-300 dark:border-gray-600 text-gray-300 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700",
 };
 
-export function TaskCard({ task, index, onComplete }: TaskCardProps) {
+export function TaskCard({
+  task,
+  index,
+  onComplete,
+  onViewDetails,
+  onUpdateDue,
+}: TaskCardProps) {
   const otherLabels = task.labels.filter(
     (l) => l !== LABEL_URGENT && l !== LABEL_IMPORTANT
   );
@@ -28,6 +37,7 @@ export function TaskCard({ task, index, onComplete }: TaskCardProps) {
         <div
           ref={provided.innerRef}
           {...provided.draggableProps}
+          onClick={() => onViewDetails(task)}
           className={`
             group flex items-start gap-2 px-2 py-1.5 rounded-lg
             ${snapshot.isDragging
@@ -50,7 +60,10 @@ export function TaskCard({ task, index, onComplete }: TaskCardProps) {
             </svg>
           </div>
           <button
-            onClick={() => onComplete(task.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onComplete(task.id);
+            }}
             className={`shrink-0 mt-0.5 w-[18px] h-[18px] rounded-full border-2 transition-colors ${priorityCircle[task.priority] || priorityCircle[1]}`}
             title="Complete task"
           >
@@ -73,6 +86,7 @@ export function TaskCard({ task, index, onComplete }: TaskCardProps) {
                 href={`https://app.todoist.com/app/task/${task.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
                 className="shrink-0 opacity-0 group-hover:opacity-100 text-gray-400 dark:text-gray-500 hover:text-[#e44332] transition-all mt-0.5"
                 title="Open in Todoist"
               >
@@ -81,21 +95,22 @@ export function TaskCard({ task, index, onComplete }: TaskCardProps) {
                 </svg>
               </a>
             </div>
-            {(task.due || otherLabels.length > 0) && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                {task.due && (
-                  <span className="text-[11px] text-red-500 dark:text-red-400">{task.due.string}</span>
-                )}
-                {otherLabels.map((label) => (
-                  <span
-                    key={label}
-                    className="text-[11px] text-gray-400 dark:text-gray-500"
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+              <DueDateInlineEditor
+                dueDate={task.due?.date}
+                dueLabel={task.due?.string}
+                onChangeDue={(dueDate) => onUpdateDue(task.id, dueDate)}
+                compact
+              />
+              {otherLabels.map((label) => (
+                <span
+                  key={label}
+                  className="text-[11px] text-gray-400 dark:text-gray-500"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       )}

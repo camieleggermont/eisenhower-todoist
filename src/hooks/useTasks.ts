@@ -148,6 +148,74 @@ export function useTasks(projectId: string | null) {
     }
   }
 
+  async function updateTaskDue(
+    taskId: string,
+    quadrant: QuadrantId,
+    dueDate: string | null
+  ) {
+    if (!rawData || !projectId) return;
+
+    const targetTask = rawData[quadrant].find((t) => t.id === taskId);
+    if (!targetTask) return;
+
+    const optimisticData: GroupedTasks = {
+      q1: [...rawData.q1],
+      q2: [...rawData.q2],
+      q3: [...rawData.q3],
+      q4: [...rawData.q4],
+    };
+
+    optimisticData[quadrant] = optimisticData[quadrant].map((task) =>
+      task.id === taskId
+        ? {
+            ...task,
+            due: dueDate
+              ? {
+                  date: dueDate,
+                  is_recurring: false,
+                  string: dueDate,
+                }
+              : undefined,
+          }
+        : task
+    );
+
+    persistOrder(optimisticData, projectId);
+    mutate(optimisticData, { revalidate: false });
+
+    try {
+      const response = await fetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          dueDate
+            ? { action: "set_due", dueString: dueDate }
+            : { action: "remove_due" }
+        ),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update due date");
+      }
+
+      const updatedTask = (await response.json()) as TodoistTask;
+      const confirmedData: GroupedTasks = {
+        q1: [...optimisticData.q1],
+        q2: [...optimisticData.q2],
+        q3: [...optimisticData.q3],
+        q4: [...optimisticData.q4],
+      };
+      confirmedData[quadrant] = confirmedData[quadrant].map((task) =>
+        task.id === taskId ? updatedTask : task
+      );
+
+      persistOrder(confirmedData, projectId);
+      mutate(confirmedData, { revalidate: false });
+    } catch {
+      mutate(rawData, { revalidate: false });
+    }
+  }
+
   return {
     tasks: rawData,
     isLoading,
@@ -155,6 +223,7 @@ export function useTasks(projectId: string | null) {
     moveTask,
     reorderInQuadrant,
     completeTask,
+    updateTaskDue,
     refresh: () => mutate(),
   };
 }

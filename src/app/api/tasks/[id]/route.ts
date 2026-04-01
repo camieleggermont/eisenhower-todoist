@@ -11,11 +11,12 @@ export async function PATCH(
     const token = await requireAccessToken();
     const { id } = await params;
     const body = await request.json();
-    const { action, quadrant, currentLabels, removeDue } = body as {
+    const { action, quadrant, currentLabels, removeDue, dueString } = body as {
       action?: string;
       quadrant?: QuadrantId;
       currentLabels?: string[];
       removeDue?: boolean;
+      dueString?: string;
     };
 
     if (action === "complete") {
@@ -25,6 +26,17 @@ export async function PATCH(
 
     if (action === "remove_due") {
       const updated = await updateTask(token, id, { due_string: "no date" });
+      return NextResponse.json(updated);
+    }
+
+    if (action === "set_due") {
+      if (!dueString) {
+        return NextResponse.json(
+          { error: "dueString is required" },
+          { status: 400 }
+        );
+      }
+      const updated = await updateTask(token, id, { due_date: dueString });
       return NextResponse.json(updated);
     }
 
