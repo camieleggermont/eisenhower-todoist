@@ -3,20 +3,19 @@ import { getSession } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
+  const appUrl = new URL("/", request.url);
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   const error = searchParams.get("error");
 
   if (error) {
-    return NextResponse.redirect(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/?error=oauth_denied`
-    );
+    appUrl.searchParams.set("error", "oauth_denied");
+    return NextResponse.redirect(appUrl);
   }
 
   if (!code || !state) {
-    return NextResponse.redirect(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/?error=missing_params`
-    );
+    appUrl.searchParams.set("error", "missing_params");
+    return NextResponse.redirect(appUrl);
   }
 
   const session = await getSession();
@@ -24,34 +23,39 @@ export async function GET(request: NextRequest) {
   if (session.oauthState !== state) {
     session.oauthState = undefined;
     await session.save();
-    return NextResponse.redirect(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/?error=invalid_state`
-    );
+    appUrl.searchParams.set("error", "invalid_state");
+    return NextResponse.redirect(appUrl);
   }
 
+  const redirectUri = new URL("/auth/callback", request.url).toString();
+
   // Exchange code for access token
-  const tokenRes = await fetch("https://todoist.com/oauth/access_token", {
+  const tokenRes = await fetch("https://api.todoist.com/oauth/access_token", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
       client_id: process.env.TODOIST_CLIENT_ID,
       client_secret: process.env.TODOIST_CLIENT_SECRET,
       code,
-      redirect_uri: `${process.env.NEXT_PUBLIC_BASE_URL}/auth/callback`,
+      redirect_uri: redirectUri,
     }),
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/?error=token_exchange_failed`
-    );
+    appUrl.searchParams.set("error", "token_exchange_failed");
+    return NextResponse.redirect(appUrl);
   }
 
   const { access_token } = await tokenRes.json();
+
+  if (!access_token) {
+    appUrl.searchParams.set("error", "missing_access_token");
+    return NextResponse.redirect(appUrl);
+  }
 
   session.accessToken = access_token;
   session.oauthState = undefined;
   await session.save();
 
-  return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL}/matrix`);
+  return NextResponse.redirect(new URL("/matrix", request.url));
 }

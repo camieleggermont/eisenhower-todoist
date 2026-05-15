@@ -29,8 +29,7 @@ az webapp create --name eisenhower-todoist --resource-group rg-eisenhower --plan
 az webapp config appsettings set --name eisenhower-todoist --resource-group rg-eisenhower --settings \
   TODOIST_CLIENT_ID="your_client_id" \
   TODOIST_CLIENT_SECRET="your_client_secret" \
-  SESSION_SECRET="$(openssl rand -hex 32)" \
-  NEXT_PUBLIC_BASE_URL="https://eisenhower-todoist.azurewebsites.net"
+  SESSION_SECRET="$(openssl rand -hex 32)"
 ```
 
 ### 3. Configure Startup Command
@@ -65,7 +64,7 @@ https://eisenhower-todoist.azurewebsites.net/auth/callback
 | `TODOIST_CLIENT_ID` | From Todoist App Console |
 | `TODOIST_CLIENT_SECRET` | From Todoist App Console |
 | `SESSION_SECRET` | Random 32+ char hex string for cookie encryption |
-| `NEXT_PUBLIC_BASE_URL` | Full URL of the deployed app (no trailing slash) |
+| `NEXT_PUBLIC_BASE_URL` | Optional. Only needed for other absolute URLs; auth now derives the active origin from the request. |
 
 ## Local Development
 
